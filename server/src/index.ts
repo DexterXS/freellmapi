@@ -82,6 +82,11 @@ async function main() {
     const display = host.includes(':') ? `[${host}]` : host;
     console.log(`Server running on http://${display}:${PORT}`);
     console.log(`Proxy endpoint: http://${display}:${PORT}/v1/chat/completions`);
+    // FreeAIHub: do not start recurring outbound work on Railway.
+    if (process.env.FREEAIHUB_SERVERLESS === 'true') {
+      console.log('[freeaihub] serverless mode: background schedulers disabled');
+      return;
+    }
     startHealthChecker(scheduler);
     startCatalogSync(scheduler);
     startCooldownProbe(scheduler);
