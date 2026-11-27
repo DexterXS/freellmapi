@@ -1,4 +1,5 @@
 import http from 'http';
+import { assertFreeAIHubTransportEnabled } from './freeaihub-budget.js';
 import https from 'https';
 import { execFileSync } from 'node:child_process';
 import { AsyncLocalStorage } from 'node:async_hooks';
@@ -830,6 +831,8 @@ export async function proxyFetch(
   requestType: ProxyRequestType = 'unknown',
   timeoutMs?: number,
 ): Promise<Response> {
+  // Strict mode is intentionally fail-closed until verified dispatch is implemented.
+  assertFreeAIHubTransportEnabled();
   try {
     // SSRF guard (#440): 'custom' is the only platform whose target URL is
     // user-supplied (base_url on the api_keys row), so it is re-assessed on
@@ -893,6 +896,7 @@ function proxyRequiredError(platform: string | undefined, reason: string): Error
  * fail explicitly instead of silently leaking a credential on a direct path.
  * Lazy import also keeps undici out of the ordinary startup path. */
 export async function openProviderWebSocket(url: string, platform: string, options: { protocols?: string[]; headers?: Record<string, string> } = {}): Promise<import('undici').WebSocket> {
+  assertFreeAIHubTransportEnabled();
   if (!_initialized) applyProxyUrl('');
   const perKey = perKeyProxyStore.getStore() ?? '';
   let dispatcher: unknown;
