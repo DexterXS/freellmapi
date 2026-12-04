@@ -67,10 +67,9 @@ export interface Config {
   cspUpgradeInsecureRequests: boolean | undefined;
   /**
    * Extra Host-header names accepted by the DNS-rebinding guard (#1637),
-   * parsed from ALLOWED_HOSTS (comma-separated). Empty (the default) leaves
-   * the guard off. Once set, loopback (localhost / 127.0.0.1 / ::1 /
-   * *.localhost) is always accepted on top of these names. A single `*` also
-   * leaves the guard off.
+   * parsed from ALLOWED_HOSTS (comma-separated). Railway's generated public
+   * domain is added automatically when RAILWAY_PUBLIC_DOMAIN is present.
+   * Loopback is always accepted; a single `*` disables the guard.
    */
   allowedHosts: string[];
 }
@@ -101,17 +100,19 @@ export function loadConfig(): Config {
   };
 }
 
-// Parse ALLOWED_HOSTS (#1637). unset/empty → [] (guard off).
-// Otherwise a comma-separated list of exact hostnames (case-insensitive) that
-// the Host header may name, on top of the loopback default. A single '*'
-// disables the guard entirely — the middleware reads that sentinel.
+// Parse ALLOWED_HOSTS (#1637). Railway's generated public domain is
+// always allowed when Railway injects RAILWAY_PUBLIC_DOMAIN, so the DNS-rebinding
+// guard is active on the hosted service without hardcoding a generated hostname.
 function parseAllowedHosts(): string[] {
   const raw = process.env.ALLOWED_HOSTS;
-  if (raw === undefined || raw.trim() === '') return [];
-  return raw
+  const explicit = (raw ?? '')
     .split(',')
     .map(s => s.trim().toLowerCase())
     .filter(Boolean);
+  if (explicit.includes('*')) return [];
+
+  const railwayDomain = process.env.RAILWAY_PUBLIC_DOMAIN?.trim().toLowerCase();
+  return [...new Set([...explicit, ...(railwayDomain ? [railwayDomain] : [])])];
 }
 
 // Parse TRUST_PROXY (#1024). unset/empty/false → false (do not trust forwarded
